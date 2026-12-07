@@ -31,41 +31,42 @@ library(mgcv)
 library(ks)      # weighted kernel density (section 15)
 
 # Table of contents ------------------------------------------------------------
-# 1) Processing ARU bioacoustic data - 81
-# 2) Species complexes and cross-identification - 155
-# 3) Adjust detection rates for day-of-year and year - 268
-# 4) Site buffers - 506
-# 5) Remove burned areas - 533
-# 6) Get 1 km habitat variables - 600
-# 7) add USGS CONUS GAP 2011 landcover type - 750
-# 8) which points are too close to each other? - 782
-# 9) remove species with insufficient data - 852
-# 10) make a nice map - 900
-# 11) check for colinearity - 943
-# 12) Niche Space PCA - 1054
-# 13) PCA loadings (supp figures) - 1095
-# 14) render landcover labels - 1174
-# 15) Species acoustic-use space: weighted 4-D kernel density - 1263
-# 16) plot 2 species acoustic-use space overlap (test plot) - 1416
-# 17) Species niche areas and pairwise overlaps: PC1 x PC2, PC3 x PC4 and 4-D - 1511
-# 18) Range areas and pairwise range overlaps - 1580
-# 19) Range overlap maps (two species) - 1778
-# 20) Combine range overlaps and niche overlaps - 1880
-# 21) Mixed effects models - 1976
-# 22) Leave-one-genus-out models (main dataset) - 2191
-# 23) permutation test - 2268
-# 24) Figure 4 acoustic-use space volumes - 2327
-# 25) Figure 5 - matrix - 2352
-# 26) Species details supp table - 2501
-# 27) Phylogenetic distance - 2586
-# 28) Phylogenetic distance mixed models - 2677
-# 29) Leave-one-genus-out phylogenetic models (main dataset) - 2884
-# 30) Phylogenetic permutation test - 2936
-# 31) Divergence-class slope differences (main dataset) - 3009
-# 32) Composite figure: categorical models - 3068
-# 33) Divergence-class models: all 12 datasets - 3169
-# 34) Leave-one-genus-out divergence-class models (main dataset) - 3239
-# 35) Divergence-class permutation test - 3288
+# 1) Processing ARU bioacoustic data - 82
+# 2) Species complexes and cross-identification - 156
+# 3) Adjust detection rates for day-of-year and year - 269
+# 4) Site buffers - 507
+# 5) Remove burned areas - 534
+# 6) Get 1 km habitat variables - 601
+# 7) add USGS CONUS GAP 2011 landcover type - 751
+# 8) which points are too close to each other? - 783
+# 9) remove species with insufficient data - 853
+# 10) make a nice map - 901
+# 11) check for colinearity - 944
+# 12) Niche Space PCA - 1055
+# 13) PCA loadings (supp figures) - 1096
+# 14) render landcover labels - 1175
+# 15) Species acoustic-use space: weighted 4-D kernel density - 1280
+# 16) plot 2 species acoustic-use space overlap (test plot) - 1433
+# 17) Species niche areas and pairwise overlaps: PC1 x PC2, PC3 x PC4 and 4-D - 1528
+# 18) Range areas and pairwise range overlaps - 1597
+# 19) Range overlap maps (two species) - 1795
+# 20) Combine range overlaps and niche overlaps - 1897
+# 21) Mixed effects models - 1993
+# 22) Leave-one-genus-out models (main dataset) - 2208
+# 23) permutation test - 2285
+# 24) Figure 4 acoustic-use space volumes - 2344
+# 25) Figure 5 - matrix - 2369
+# 26) Species details supp table - 2518
+# 27) Phylogenetic distance - 2603
+# 28) Phylogenetic distance mixed models - 2694
+# 29) Leave-one-genus-out phylogenetic models (main dataset) - 2900
+# 30) Phylogenetic permutation test - 2952
+# 31) Divergence-class slope differences (main dataset) - 3025
+# 32) Composite figure: categorical models - 3084
+# 33) Divergence-class models: all 12 datasets - 3186
+# 34) Leave-one-genus-out divergence-class models (main dataset) - 3256
+# 35) Divergence-class permutation test - 3305
+# 36) Composite figure: continuous models - 3360
 
 
 # working directory  -----------------------------------------------------------
@@ -1185,6 +1186,13 @@ lc_label <- function(lc) dplyr::case_when(
   grepl("Mixed Conifer", lc) ~ "Mixed Conifer",
   TRUE                       ~ NA_character_)
 
+# 7 Dec 2026: eigenvectors shown on the 150 m PC1 x PC2 plot (Figure 3), coloured by category.
+# Nitrogen (used before) was removed in section 11 (r = -0.95 with LMA), so LMA is shown.
+fig3Vars <- data.frame(var   = c("GPP_annual", "bio12", "SOST", "DTM", "PRI", "Chlorophylls", "LMA"),
+                       label = c("Gross Primary Productivity", "Annual Precipitation", "Start of Season Time",
+                                 "Elevation", "% Primary Cover", "Chlorophyll", "Leaf Mass per Area"),
+                       col   = c("#4d9a2a", "#1f4e9c", "#1a8a8a", "#6b4226", "#8b1a1a", "#d4a017", "#d4a017"))
+
 landcoverLabelsBuffers <- list()
 for (b in names(traitsPCABuffers)) {
   p  <- traitsPCABuffers[[b]]
@@ -1206,8 +1214,17 @@ for (b in names(traitsPCABuffers)) {
            shape = guide_legend(ncol = 1)) +
     geom_text(data = lcLabels, aes(x = x, y = y, label = label), inherit.aes = FALSE) +
     ggtitle(NULL)
+  if (b == "150") {  # Figure 3 arrows: correlation of each variable with PC1/PC2 (loading x PC SD), x 10 for display
+    v <- p$rotation[fig3Vars$var, 1:2] %*% diag(p$sdev[1:2]) * 10
+    landcover_pca_plot <- landcover_pca_plot +
+      annotate("segment", x = 0, y = 0, xend = v[, 1], yend = v[, 2], colour = fig3Vars$col,
+               linewidth = 0.8, arrow = arrow(length = unit(0.25, "cm"))) +
+      annotate("text", x = v[, 1] * 1.08, y = v[, 2] * 1.08, label = fig3Vars$label,
+               colour = fig3Vars$col, size = 3.5, hjust = ifelse(v[, 1] < 0, 1, 0)) +
+      expand_limits(x = c(-14, 14)) + theme(aspect.ratio = 0.6)
+  }
   print(landcover_pca_plot)
-  ggsave(paste0("landcover_pca_buffer", b, "m_20261119.pdf"), plot = landcover_pca_plot, height = 7, width = 12)
+  ggsave(paste0("landcover_pca_buffer", b, "m_20261207.pdf"), plot = landcover_pca_plot, height = 7, width = 14)
 
   # PC3 and PC4 panels - supplemental figure
   # 20 Nov 2026: shared landcover legend in the empty sixth panel, as in the
@@ -1226,7 +1243,7 @@ for (b in names(traitsPCABuffers)) {
                               make_pca_plot(c(4,3)), patchwork::guide_area(), ncol = 2) +
           patchwork::plot_layout(guides = "collect") &
           theme(legend.text = element_text(size = 5), legend.key.size = unit(0.3, "cm")))
-  ggsave(paste0("landcover_pca_PC34panels_buffer", b, "m_20261120.pdf"), height = 10, width = 11.5)
+  ggsave(paste0("landcover_pca_PC34panels_buffer", b, "m_20261207.pdf"), height = 10, width = 11.5)
 }
 
 
@@ -3161,9 +3178,9 @@ panelA + (panelB / panelC + plot_layout(heights = c(1.3, 1))) +
   plot_layout(widths = c(1.4, 1)) +
   plot_annotation(tag_levels = "A")
 ggsave("Figure8_categoricalModels_buffer150m_full_20261127.pdf", height = 7, width = 12)
+ggsave(file.path(base_dir, "Draft 8_Oikos revision2_20261104", "Figure_8_categoricalModels.png"),
+       height = 7, width = 12, dpi = 300, bg = "white")
 
-
-### RUNNING LEFT OFF HERE ###
 
 ################################################################################
 # 33) Divergence-class models: all 12 datasets
@@ -3336,3 +3353,101 @@ ggplot(binPermLong, aes(x = value)) +
        x = "Difference in slopes", y = "Frequency") +
   theme_minimal() + theme(plot.title = element_text(size = 10))
 ggsave(paste0("FigureS_permutationTest_divergenceClass_", phyKey, "_20261127.pdf"), height = 4, width = 9)
+
+
+
+################################################################################
+# 36) Composite figure: continuous (divergence time) models
+################################################################################
+# 30 Nov 2026. One figure for the continuous-model results paragraph, main
+# dataset (150 m buffer, full breeding ranges), laid out like section 32:
+#   A) slope of range overlap on acoustic-use space overlap vs divergence time:
+#      spline model (line, 95% band; section 28) and divergence-class slopes
+#      (points, 95% CI; section 28), with a rug of species pairs
+#   B) leave-one-genus-out: slope (< 5 Myr) minus mean slope of the other
+#      divergence classes (section 34)
+#   C) permutation null for the same contrast (section 35)
+# Reads the saved outputs of sections 28, 34 and 35. Uses phy_basis(),
+# slope_curve(), prep_phylo_data(), divLabels, divNames, phyBoundary and
+# p_from_draws() from sections 21 and 28, and nicheRangeOverlaps (section 27).
+
+conKey  <- "buffer150m_full"
+conData <- prep_phylo_data(nicheRangeOverlaps[[conKey]])
+conChains <- read_rds(paste0("MixedEffectsModel_phylo_", conKey, "_4chains_20261124.rds"))
+conBins   <- read_csv("MixedEffectsModel_phyloBins_slopes_20261124.csv", show_col_types = FALSE)
+conLogo   <- read_csv("MixedEffectsModels_phyloBins_leaveOneGenusOut_20261127.csv", show_col_types = FALSE)
+conPerm   <- read_rds(paste0("permutationTest_phyloBins_", conKey, "_20261127.rds"))
+groupCol  <- c("Different Genus" = "purple", "Same Genus" = "darkgreen")
+axisMyr   <- c(1, 2, 5, 10, 20, 50, 80)
+
+# A) slope vs divergence time ------------------------------------------------------
+conGrid  <- 10^seq(phyBoundary[1], phyBoundary[2], length.out = 200)
+conCurve <- slope_curve(conChains, conGrid)
+conBins  <- conBins %>% mutate(lt5 = divClass == "lt5")
+logoFullCon <- filter(conLogo, genusRemoved == "none (full model)")
+conText <- c(paste0("Pairs that diverged < 5 Myr ago (shaded area): slope = ", logoFullCon$slope_lt5),
+             paste0("Difference from other pairs = ", logoFullCon$diffMean,
+                    ", pMCMC ", ifelse(logoFullCon$pMCMC_diffMean < 0.001, "< 0.001",
+                                       paste("=", signif(logoFullCon$pMCMC_diffMean, 2)))))
+
+panelA <- ggplot() +
+  annotate("rect", xmin = min(conGrid), xmax = 5, ymin = -Inf, ymax = Inf, fill = "grey90") +
+  geom_hline(yintercept = 0, colour = "grey50") +
+  geom_ribbon(data = conCurve, aes(x = divergence_Myr, ymin = lower, ymax = upper),
+              fill = "grey70", alpha = 0.5) +
+  geom_line(data = conCurve, aes(x = divergence_Myr, y = slope), linewidth = 1) +
+  geom_pointrange(data = filter(conBins, !lt5), aes(x = x, y = slope, ymin = lower, ymax = upper),
+                  colour = "steelblue", size = 0.4) +
+  geom_pointrange(data = filter(conBins, lt5), aes(x = x, y = slope, ymin = lower, ymax = upper),
+                  colour = "darkgreen", size = 0.4) +
+  # rug: heterogeneric pairs first (faint), congeneric pairs on top (wider, opaque)
+  geom_rug(data = filter(conData, congeneric == "Different Genus"),
+           aes(x = divergence_Myr, colour = congeneric),
+           sides = "b", alpha = 0.25, linewidth = 0.4, length = unit(0.03, "npc")) +
+  geom_rug(data = filter(conData, congeneric == "Same Genus"),
+           aes(x = divergence_Myr, colour = congeneric),
+           sides = "b", alpha = 1, linewidth = 0.9, length = unit(0.05, "npc")) +
+  scale_colour_manual(values = groupCol, name = "Species pairs") +
+  guides(colour = guide_legend(override.aes = list(linewidth = 1.5, alpha = 1))) +
+  annotate("text", x = min(conGrid), y = Inf, label = conText, hjust = 0,
+           vjust = c(1.5, 3.1), size = 3) +
+  scale_x_log10(breaks = axisMyr, labels = axisMyr) +
+  labs(x = "Divergence time (Myr, log scale)",
+       y = "Slope of range overlap on\nacoustic-use space overlap") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+
+# B) leave-one-genus-out --------------------------------------------------------------
+logoGenusCon <- filter(conLogo, genusRemoved != "none (full model)") %>%
+  mutate(genusRemoved = factor(genusRemoved, levels = rev(sort(genusRemoved))))
+panelB <- ggplot(logoGenusCon, aes(x = diffMean_mean, y = genusRemoved)) +
+  annotate("rect", xmin = logoFullCon$diffMean_lower, xmax = logoFullCon$diffMean_upper,
+           ymin = -Inf, ymax = Inf, fill = "grey88") +
+  geom_vline(xintercept = logoFullCon$diffMean_mean, linetype = "dashed") +
+  geom_vline(xintercept = 0, colour = "grey40") +
+  geom_pointrange(aes(xmin = diffMean_lower, xmax = diffMean_upper), colour = "darkgreen",
+                  size = 0.25) +
+  labs(x = "Slope (< 5 Myr) minus slope of other pairs", y = "Genus removed") +
+  theme_minimal() +
+  theme(axis.text.y = element_text(face = "italic", size = 8))
+
+# C) permutation null ---------------------------------------------------------------------
+panelC <- ggplot(tibble(null = conPerm$null[, "diffMean"]), aes(x = null)) +
+  geom_histogram(bins = 40, fill = "grey80", colour = "grey40", linewidth = 0.2) +
+  geom_vline(xintercept = conPerm$observed["diffMean"], colour = "red", linewidth = 1) +
+  annotate("text", x = Inf, y = Inf, hjust = 1.05, vjust = 1.5, size = 3,
+           label = paste0("Observed (linear model) = ", round(conPerm$observed["diffMean"], 2),
+                          "\np = ", signif(conPerm$p["diffMean"], 2),
+                          " (", format(conPerm$nperm, big.mark = ","), " permutations)")) +
+  labs(x = "Slope (< 5 Myr) minus slope of other pairs,\nspecies shuffled across the tree",
+       y = "Frequency") +
+  theme_minimal()
+
+panelA + (panelB / panelC + plot_layout(heights = c(1.3, 1))) +
+  plot_layout(widths = c(1.4, 1)) +
+  plot_annotation(tag_levels = "A")
+ggsave("Figure9_continuousModels_buffer150m_full_20261130.pdf", height = 7, width = 12)
+ggsave(file.path(base_dir, "Draft 8_Oikos revision2_20261104", "Figure_9_continuousModels.png"),
+       height = 7, width = 12, dpi = 300, bg = "white")
+
+### RUNNING LEFT OFF HERE ###
